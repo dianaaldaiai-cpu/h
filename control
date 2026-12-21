@@ -1,0 +1,11 @@
+Package: com.liquidbars.ios
+Name: LiquidBars
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Liquid Glass bottom bar for Instagram and YouTube
+Maintainer: LiquidBars
+Author: LiquidBars (renderer by dylv)
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 14.0), firmware (<< 26.0)
+Conflicts: dylv.liquidass
+Replaces: dylv.liquidass
