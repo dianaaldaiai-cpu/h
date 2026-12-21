@@ -1,0 +1,118 @@
+name: build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      scheme:
+        description: "package scheme"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - rootless
+          - rootful
+          - roothide
+
+jobs:
+  build:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scheme: [rootless, rootful, roothide]
+
+    steps:
+      - name: skip scheme not selected
+        id: gate
+        run: |
+          SEL="${{ github.event.inputs.scheme }}"
+          if [ -z "$SEL" ] || [ "$SEL" = "all" ] || [ "$SEL" = "${{ matrix.scheme }}" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+
+      - name: get theos
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: roothide/theos
+          path: theos
+          submodules: recursive
+
+      - name: cache iOS 16.5 SDK
+        if: steps.gate.outputs.run == 'true'
+        id: sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: theos/sdks/iPhoneOS16.5.sdk
+          key: theos-sdk-iPhoneOS16.5
+
+      - name: download iOS 16.5 SDK
+        if: steps.gate.outputs.run == 'true' && steps.sdk-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks-tmp
+          git -C sdks-tmp sparse-checkout set iPhoneOS16.5.sdk
+          mkdir -p theos/sdks
+          mv sdks-tmp/iPhoneOS16.5.sdk theos/sdks/
+
+      - name: install tools
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          brew install ldid make
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "THEOS=$GITHUB_WORKSPACE/theos" >> "$GITHUB_ENV"
+
+      - name: build (${{ matrix.scheme }})
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          SCHEME_ARG=""
+          if [ "${{ matrix.scheme }}" != "rootful" ]; then
+            SCHEME_ARG="THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}"
+          fi
+          make clean
+          make package FINALPACKAGE=1 ARCHS="arm64 arm64e" $SCHEME_ARG
+
+      - name: upload .deb
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiquidBars-${{ matrix.scheme }}
+          path: packages/*.deb
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: debs
+          pattern: LiquidBars-*
+          merge-multiple: true
+
+      - name: publish latest build
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: "debs/*.deb"
+          tag: latest
+          name: "Latest build"
+          allowUpdates: true
+          removeArtifacts: true
+          prerelease: true
+          body: |
+            Automatic build of `${{ github.sha }}`.
+            - `iphoneos-arm64` = rootless (Dopamine, palera1n rootless)
+            - `iphoneos-arm`   = rootful
+            - `iphoneos-arm64e` = roothide
+          token: ${{ secrets.GITHUB_TOKEN }}
