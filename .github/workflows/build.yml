@@ -1,0 +1,90 @@
+name: build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.2.app 2>/dev/null || sudo xcode-select -s /Applications/Xcode.app
+
+      - name: install xcodegen
+        run: brew install xcodegen
+
+      - name: generate Xcode project
+        run: xcodegen generate
+
+      - name: build unsigned app
+        run: |
+          set -eo pipefail
+          xcodebuild \
+            -project Fakare.xcodeproj \
+            -scheme Fakare \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            clean build \
+            | xcpretty || true
+
+      - name: verify app bundle exists
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/Fakare.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::Fakare.app was not produced, see build log above"
+            find build/Build/Products -maxdepth 2 2>/dev/null
+            exit 1
+          fi
+          echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
+
+      - name: package unsigned .ipa
+        run: |
+          set -eo pipefail
+          mkdir -p ipa_root/Payload
+          cp -R "$APP_PATH" ipa_root/Payload/
+          cd ipa_root
+          zip -qr ../Fakare-unsigned.ipa Payload
+          cd ..
+          ls -la Fakare-unsigned.ipa
+
+      - name: upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fakare-unsigned-ipa
+          path: Fakare-unsigned.ipa
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Fakare-unsigned-ipa
+          path: dist
+
+      - name: publish latest build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -e
+          NOTES="Automatic unsigned build of ${{ github.sha }}.
+          Sign with Sideloadly or AltStore before installing - this .ipa has no signature yet."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --prerelease --title "Latest build" --notes "$NOTES"
+          else
+            gh release create latest --prerelease --title "Latest build" --notes "$NOTES" --target "${{ github.sha }}"
+          fi
+          gh release upload latest dist/Fakare-unsigned.ipa --clobber
+          gh release view latest --json assets --jq '.assets[].name'
