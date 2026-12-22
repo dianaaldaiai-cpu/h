@@ -31,7 +31,7 @@ struct BookmarksView: View {
     private var bookmarksList: some View {
         List {
             if browser.bookmarkStore.bookmarks.isEmpty {
-                ContentUnavailableView("No Bookmarks", systemImage: "bookmark")
+                EmptyStateView(systemImage: "bookmark", title: "No Bookmarks")
             }
             ForEach(browser.bookmarkStore.bookmarks) { bookmark in
                 Button {
@@ -54,7 +54,7 @@ struct BookmarksView: View {
     private var historyList: some View {
         List {
             if browser.bookmarkStore.history.isEmpty {
-                ContentUnavailableView("No History", systemImage: "clock")
+                EmptyStateView(systemImage: "clock", title: "No History")
             }
             ForEach(browser.bookmarkStore.history) { entry in
                 Button {
@@ -98,5 +98,27 @@ struct BookmarksView: View {
         addressText = urlString
         browser.activeTab?.load(text: urlString)
         dismiss()
+    }
+}
+
+/// Minimal stand-in for `ContentUnavailableView` (iOS 17+), since this app's
+/// deployment target is iOS 16.
+private struct EmptyStateView: View {
+    let systemImage: String
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: systemImage)
+                .font(.system(size: 34, weight: .regular))
+                .foregroundStyle(.secondary)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 48)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }

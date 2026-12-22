@@ -21,11 +21,11 @@ struct BrowserRootView: View {
                     Spacer()
                     GlassSearchBar(addressText: $addressText, isAddressFocused: _isAddressFocused)
                 }
-                .onChange(of: tab.urlString) { _, newValue in
+                .onChange(of: tab.urlString) { newValue in
                     if !isAddressFocused { addressText = newValue }
                 }
-                .onChange(of: tab.isLoading) { wasLoading, isLoading in
-                    if wasLoading && !isLoading {
+                .onChange(of: tab.isLoading) { isLoading in
+                    if !isLoading {
                         browser.recordVisitIfNeeded(for: tab)
                     }
                 }
