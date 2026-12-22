@@ -5,23 +5,26 @@ struct BookmarksView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var addressText: String
 
-    @State private var tab = 0
+    @State private var selectedTab = 0
 
     var body: some View {
         NavigationStack {
-            Picker("", selection: $tab) {
-                Text("Bookmarks").tag(0)
-                Text("History").tag(1)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.top, 8)
+            VStack(spacing: 0) {
+                Picker("", selection: $selectedTab) {
+                    Text("Bookmarks").tag(0)
+                    Text("History").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.top, 8)
 
-            if tab == 0 {
-                bookmarksList
-            } else {
-                historyList
+                if selectedTab == 0 {
+                    bookmarksList
+                } else {
+                    historyList
+                }
             }
+            .toolbar { toolbarContent }
         }
     }
 
@@ -41,19 +44,8 @@ struct BookmarksView: View {
                 }
             }
             .onDelete { indexSet in
-                indexSet.forEach { browser.bookmarkStore.remove(browser.bookmarkStore.bookmarks[$0]) }
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Done") { dismiss() }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    guard let tab = browser.activeTab, !tab.urlString.isEmpty else { return }
-                    browser.bookmarkStore.add(title: tab.title, urlString: tab.urlString)
-                } label: {
-                    Image(systemName: "plus")
+                for index in indexSet {
+                    browser.bookmarkStore.remove(browser.bookmarkStore.bookmarks[index])
                 }
             }
         }
@@ -75,16 +67,31 @@ struct BookmarksView: View {
                 }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Done") { dismiss() }
-            }
-            ToolbarItem(placement: .primaryAction) {
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Done") { dismiss() }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            if selectedTab == 0 {
+                Button {
+                    addCurrentPageBookmark()
+                } label: {
+                    Image(systemName: "plus")
+                }
+            } else {
                 Button("Clear", role: .destructive) {
                     browser.bookmarkStore.clearHistory()
                 }
             }
         }
+    }
+
+    private func addCurrentPageBookmark() {
+        guard let tab = browser.activeTab, !tab.urlString.isEmpty else { return }
+        browser.bookmarkStore.add(title: tab.title, urlString: tab.urlString)
     }
 
     private func open(_ urlString: String) {

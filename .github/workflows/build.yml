@@ -23,7 +23,7 @@ jobs:
 
       - name: build unsigned app
         run: |
-          set -eo pipefail
+          set -o pipefail
           xcodebuild \
             -project Fakare.xcodeproj \
             -scheme Fakare \
@@ -32,16 +32,31 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             clean build \
-            | xcpretty || true
+            2>&1 | tee xcodebuild.log | xcpretty
+          # xcpretty always exits 0, so check xcodebuild's own exit code, not the pipe's
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::xcodebuild failed (exit $status) - see the raw log below"
+            tail -n 200 xcodebuild.log
+            exit "$status"
+          fi
 
-      - name: verify app bundle exists
+      - name: verify app bundle and binary exist
         run: |
+          set -e
           APP_PATH="build/Build/Products/Release-iphoneos/Fakare.app"
+          BIN_PATH="$APP_PATH/Fakare"
           if [ ! -d "$APP_PATH" ]; then
             echo "::error::Fakare.app was not produced, see build log above"
             find build/Build/Products -maxdepth 2 2>/dev/null
             exit 1
           fi
+          if [ ! -f "$BIN_PATH" ]; then
+            echo "::error::Fakare.app has no executable at $BIN_PATH (empty/partial bundle)"
+            find "$APP_PATH" -maxdepth 1
+            exit 1
+          fi
+          file "$BIN_PATH"
           echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
 
       - name: package unsigned .ipa
@@ -53,6 +68,12 @@ jobs:
           zip -qr ../Fakare-unsigned.ipa Payload
           cd ..
           ls -la Fakare-unsigned.ipa
+          # catch a near-empty ipa (missing binary, resources-only bundle) before it ships
+          size=$(stat -f%z Fakare-unsigned.ipa)
+          if [ "$size" -lt 1000000 ]; then
+            echo "::error::Fakare-unsigned.ipa is only $size bytes, too small to contain a real app"
+            exit 1
+          fi
 
       - name: upload .ipa
         uses: actions/upload-artifact@v4
