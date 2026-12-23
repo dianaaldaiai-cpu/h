@@ -1,0 +1,43 @@
+workflows:
+  fakare-unsigned:
+    name: Fakare (unsigned .ipa)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Build unsigned Release app
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project Fakare.xcodeproj \
+            -scheme Fakare \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            clean build
+      - name: Verify app bundle and binary exist
+        script: |
+          set -e
+          APP_PATH="build/Build/Products/Release-iphoneos/Fakare.app"
+          BIN_PATH="$APP_PATH/Fakare"
+          [ -d "$APP_PATH" ] || { echo "Fakare.app missing"; exit 1; }
+          [ -f "$BIN_PATH" ] || { echo "Fakare binary missing (empty bundle)"; exit 1; }
+          file "$BIN_PATH"
+      - name: Package unsigned .ipa
+        script: |
+          set -eo pipefail
+          APP_PATH="build/Build/Products/Release-iphoneos/Fakare.app"
+          mkdir -p ipa_root/Payload
+          cp -R "$APP_PATH" ipa_root/Payload/
+          cd ipa_root && zip -qr ../Fakare-unsigned.ipa Payload && cd ..
+          size=$(stat -f%z Fakare-unsigned.ipa)
+          [ "$size" -ge 1000000 ] || { echo "ipa too small ($size bytes)"; exit 1; }
+          ls -la Fakare-unsigned.ipa
+    artifacts:
+      - Fakare-unsigned.ipa
