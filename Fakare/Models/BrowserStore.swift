@@ -9,6 +9,7 @@ final class BrowserStore: ObservableObject {
     @Published var isPrivateModeDefault: Bool = false
 
     let bookmarkStore = BookmarkStore()
+    let favoritesStore = FavoritesStore()
 
     var activeTab: BrowserTab? {
         tabs.first { $0.id == activeTabID }
@@ -18,8 +19,10 @@ final class BrowserStore: ObservableObject {
         newTab(isPrivate: false)
     }
 
+    /// New tabs open on Fakare's own start page (no URL yet) rather than
+    /// jumping straight to a search engine.
     @discardableResult
-    func newTab(isPrivate: Bool, url: URL? = URL(string: "https://www.google.com")) -> BrowserTab {
+    func newTab(isPrivate: Bool, url: URL? = nil) -> BrowserTab {
         let tab = BrowserTab(isPrivate: isPrivate, initialURL: url)
         tabs.append(tab)
         activeTabID = tab.id

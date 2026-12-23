@@ -9,6 +9,11 @@ final class ContentBlockerStore {
 
     private(set) var compiledList: WKContentRuleList?
 
+    /// How many known ad/tracker domains this build blocks. Shown to the
+    /// person as an honest, static number — not a fabricated live counter,
+    /// since WKContentRuleList doesn't report per-request block events.
+    static var blockedDomainCount: Int { domains.count }
+
     private init() {
         compile()
     }
