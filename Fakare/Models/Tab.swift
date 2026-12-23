@@ -23,13 +23,22 @@ final class BrowserTab: NSObject, Identifiable, ObservableObject {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = isPrivate ? .nonPersistent() : .default()
         config.allowsInlineMediaPlayback = true
+        config.allowsPictureInPictureMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
+        if #available(iOS 15.4, *) {
+            config.preferences.isElementFullscreenEnabled = true
+        }
         if let ruleList = ContentBlockerStore.shared.compiledList {
             config.userContentController.add(ruleList)
         }
 
         let view = WKWebView(frame: .zero, configuration: config)
         view.allowsBackForwardNavigationGestures = true
+        // Some sites (YouTube included) gate features or show "unsupported browser"
+        // based on the WKWebView's default user agent string, even though the
+        // underlying engine can actually handle the page fine. Presenting as a
+        // current Mobile Safari build avoids those false gates.
+        view.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
         self.webView = view
 
         super.init()
