@@ -8,12 +8,15 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    # macos-14 is a far more common/available runner image than macos-15, so
+    # it clears GitHub's macOS queue much faster. Its default Xcode (15.x)
+    # builds fine for our iOS 15.0 deployment target, so no xcode-select needed.
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
 
-      - name: select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_16.2.app 2>/dev/null || sudo xcode-select -s /Applications/Xcode.app
+      - name: show Xcode version
+        run: xcodebuild -version
 
       - name: install xcodegen
         run: brew install xcodegen

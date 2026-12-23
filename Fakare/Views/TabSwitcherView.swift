@@ -8,7 +8,9 @@ struct TabSwitcherView: View {
     private var privateTabs: [BrowserTab] { browser.tabs.filter { $0.isPrivate } }
 
     var body: some View {
-        NavigationStack {
+        // NavigationStack needs iOS 16+; NavigationView + .stack style is the
+        // iOS 15-compatible equivalent for a single-column, pushed navigation.
+        NavigationView {
             List {
                 Section("Tabs") {
                     ForEach(normalTabs) { tab in
@@ -45,6 +47,7 @@ struct TabSwitcherView: View {
                 }
             }
         }
+        .navigationViewStyle(.stack)
     }
 
     private func tabRow(_ tab: BrowserTab) -> some View {

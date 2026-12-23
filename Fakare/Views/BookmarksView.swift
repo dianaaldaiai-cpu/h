@@ -8,7 +8,9 @@ struct BookmarksView: View {
     @State private var selectedTab = 0
 
     var body: some View {
-        NavigationStack {
+        // NavigationStack needs iOS 16+; NavigationView + .stack style is the
+        // iOS 15-compatible equivalent here.
+        NavigationView {
             VStack(spacing: 0) {
                 Picker("", selection: $selectedTab) {
                     Text("Bookmarks").tag(0)
@@ -26,6 +28,7 @@ struct BookmarksView: View {
             }
             .toolbar { toolbarContent }
         }
+        .navigationViewStyle(.stack)
     }
 
     private var bookmarksList: some View {
@@ -102,7 +105,7 @@ struct BookmarksView: View {
 }
 
 /// Minimal stand-in for `ContentUnavailableView` (iOS 17+), since this app's
-/// deployment target is iOS 16.
+/// deployment target is iOS 15.
 private struct EmptyStateView: View {
     let systemImage: String
     let title: String

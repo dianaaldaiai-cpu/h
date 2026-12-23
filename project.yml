@@ -2,7 +2,7 @@ name: Fakare
 options:
   bundleIdPrefix: com.fakare
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "15.0"
   createIntermediateGroups: true
 
 settings:
@@ -21,7 +21,7 @@ targets:
   Fakare:
     type: application
     platform: iOS
-    deploymentTarget: "16.0"
+    deploymentTarget: "15.0"
     sources:
       - path: Fakare
     info:
