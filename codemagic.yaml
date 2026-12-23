@@ -29,6 +29,11 @@ workflows:
           [ -d "$APP_PATH" ] || { echo "Fakare.app missing"; exit 1; }
           [ -f "$BIN_PATH" ] || { echo "Fakare binary missing (empty bundle)"; exit 1; }
           file "$BIN_PATH"
+          # a real compiled Swift/SwiftUI binary for this app is several hundred
+          # KB; a missing/stub binary (the earlier 47KB-ipa bug) is only a few KB
+          bin_size=$(stat -f%z "$BIN_PATH")
+          echo "Fakare binary size: $bin_size bytes"
+          [ "$bin_size" -ge 100000 ] || { echo "Fakare binary suspiciously small ($bin_size bytes), likely not actually compiled"; exit 1; }
       - name: Package unsigned .ipa
         script: |
           set -eo pipefail
@@ -37,7 +42,10 @@ workflows:
           cp -R "$APP_PATH" ipa_root/Payload/
           cd ipa_root && zip -qr ../Fakare-unsigned.ipa Payload && cd ..
           size=$(stat -f%z Fakare-unsigned.ipa)
-          [ "$size" -ge 1000000 ] || { echo "ipa too small ($size bytes)"; exit 1; }
+          echo "Fakare-unsigned.ipa size: $size bytes"
+          # this app has no bundled media, so a real unsigned build legitimately
+          # lands in the few-hundred-KB range; only reject a truly empty-looking one
+          [ "$size" -ge 150000 ] || { echo "ipa too small ($size bytes)"; exit 1; }
           ls -la Fakare-unsigned.ipa
     artifacts:
       - Fakare-unsigned.ipa

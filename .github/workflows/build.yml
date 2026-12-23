@@ -60,6 +60,14 @@ jobs:
             exit 1
           fi
           file "$BIN_PATH"
+          # a real compiled Swift/SwiftUI binary for this app is several hundred
+          # KB; a missing/stub binary (the earlier 47KB-ipa bug) is only a few KB
+          bin_size=$(stat -f%z "$BIN_PATH")
+          echo "Fakare binary size: $bin_size bytes"
+          if [ "$bin_size" -lt 100000 ]; then
+            echo "::error::Fakare binary suspiciously small ($bin_size bytes), likely not actually compiled"
+            exit 1
+          fi
           echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
 
       - name: package unsigned .ipa
@@ -71,9 +79,10 @@ jobs:
           zip -qr ../Fakare-unsigned.ipa Payload
           cd ..
           ls -la Fakare-unsigned.ipa
-          # catch a near-empty ipa (missing binary, resources-only bundle) before it ships
+          # this app has no bundled media, so a real unsigned build legitimately
+          # lands in the few-hundred-KB range; only reject a truly empty-looking one
           size=$(stat -f%z Fakare-unsigned.ipa)
-          if [ "$size" -lt 1000000 ]; then
+          if [ "$size" -lt 150000 ]; then
             echo "::error::Fakare-unsigned.ipa is only $size bytes, too small to contain a real app"
             exit 1
           fi
