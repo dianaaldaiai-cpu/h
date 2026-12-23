@@ -40,7 +40,13 @@ struct StartPageView: View {
                         } label: {
                             VStack(spacing: 6) {
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .fill(site.color.gradient)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [site.color, site.color.opacity(0.7)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
                                     .frame(width: 56, height: 56)
                                     .overlay(
                                         Text(site.initial)
